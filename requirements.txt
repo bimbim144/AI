@@ -1,0 +1,9 @@
+rembg
+onnxruntime
+opencv-python-headless
+pillow
+numpy
+fastapi
+uvicorn
+python-dotenv
+gradio

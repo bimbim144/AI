@@ -1,0 +1,17 @@
+.env
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Model files are larger than GitHub's 100 MB per-file limit.
+models/*.onnx
+
+# Local photos and generated outputs
+samples/input/*
+samples/output/*
+!samples/input/.gitkeep
+!samples/output/.gitkeep
+
+.DS_Store
+Thumbs.db
