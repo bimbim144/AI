@@ -5,6 +5,7 @@ import time
 import base64
 from typing import Optional
 
+import cv2
 import uvicorn
 from PIL import Image
 from dotenv import load_dotenv
@@ -109,6 +110,56 @@ async def process_photo(
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Gagal memproses gambar: {str(e)}")
+
+
+@app.post("/gfpgan")
+@app.post("/enhance-face")
+async def enhance_face(
+    file: UploadFile = File(...),
+    strength: float = Form(0.5),
+    return_base64: bool = Form(False),
+):
+    """Jalankan GFPGAN saja, tanpa remove background atau Real-ESRGAN."""
+    start_time = time.perf_counter()
+
+    if engine.gfpgan_sess is None:
+        raise HTTPException(status_code=503, detail="Model GFPGAN tidak tersedia.")
+    if not 0.0 <= strength <= 1.0:
+        raise HTTPException(status_code=400, detail="strength harus berada di antara 0.0 dan 1.0.")
+
+    try:
+        raw_bytes = await file.read()
+        if not raw_bytes:
+            raise HTTPException(status_code=400, detail="File gambar kosong.")
+
+        img_bgr = bytes_to_bgr(raw_bytes)
+        result_bgr = engine.enhance_faces(img_bgr, strength=strength)
+        result_rgb = cv2.cvtColor(result_bgr, cv2.COLOR_BGR2RGB)
+        buf = io.BytesIO()
+        Image.fromarray(result_rgb, mode="RGB").save(buf, format="PNG")
+        out_bytes = buf.getvalue()
+        elapsed = round(time.perf_counter() - start_time, 2)
+
+        if return_base64:
+            b64_str = base64.b64encode(out_bytes).decode("utf-8")
+            return JSONResponse({
+                "status": "success",
+                "strength": strength,
+                "processing_time_sec": elapsed,
+                "image_base64": f"data:image/png;base64,{b64_str}",
+            })
+
+        return Response(
+            content=out_bytes,
+            media_type="image/png",
+            headers={"X-Processing-Time": str(elapsed)},
+        )
+    except HTTPException:
+        raise
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Gagal memproses wajah: {str(e)}")
 
 
 if __name__ == "__main__":

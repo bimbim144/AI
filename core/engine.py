@@ -60,9 +60,11 @@ class PhotoboothEngine:
 
         return cv2.resize(mask, (orig_w, orig_h), interpolation=cv2.INTER_LINEAR)
 
-    def enhance_faces(self, img_bgr: np.ndarray) -> np.ndarray:
-        """Memperhalus detail wajah dengan GFPGAN + blending tepi agar natural."""
-        if self.gfpgan_sess is None:
+    def enhance_faces(self, img_bgr: np.ndarray, strength: float = 1.0) -> np.ndarray:
+        """Memperhalus wajah dengan GFPGAN dan mengatur kekuatan hasilnya (0-1)."""
+        if not 0.0 <= strength <= 1.0:
+            raise ValueError("strength harus berada di antara 0.0 dan 1.0.")
+        if self.gfpgan_sess is None or strength == 0.0:
             return img_bgr
 
         result = img_bgr.copy()
@@ -104,8 +106,10 @@ class PhotoboothEngine:
             blend_mask[:, -border:] = 0
             blend_mask = cv2.GaussianBlur(blend_mask, (0, 0), sigmaX=border / 2.0)[..., None]
 
+            # Strength mengatur campuran hasil GFPGAN dengan foto asli.
+            face_alpha = blend_mask * strength
             result[y1:y2, x1:x2] = (
-                restored * blend_mask + crop * (1.0 - blend_mask)
+                restored * face_alpha + crop * (1.0 - face_alpha)
             ).astype(np.uint8)
 
         return result
